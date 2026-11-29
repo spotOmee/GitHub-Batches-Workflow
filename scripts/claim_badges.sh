@@ -195,7 +195,7 @@ create_and_merge_pr() {
     gh pr merge "$pr_url" -R "$REPO" --merge --delete-branch >/dev/null
   fi
 
-  git fetch --depth 1 origin "$DEFAULT_BRANCH" >/dev/null 2>&1
+  git fetch --depth 1 origin "+${DEFAULT_BRANCH}:refs/remotes/origin/${DEFAULT_BRANCH}" >/dev/null 2>&1
   log "Merged PR #${index}: $pr_url"
 }
 
