@@ -1,0 +1,69 @@
+name: Claim GitHub Badges
+
+on:
+  workflow_dispatch:
+    inputs:
+      claim_quickdraw:
+        description: "Claim Quickdraw (open & close an issue within 5 minutes)"
+        type: boolean
+        default: true
+      pull_shark_prs:
+        description: "Number of PRs to merge for Pull Shark (2 = Default, 16 = Bronze, 0 = skip)"
+        type: choice
+        options:
+          - "2"
+          - "16"
+          - "0"
+        default: "2"
+      claim_yolo:
+        description: "Claim YOLO (merge PR without code review using temporary admin bypass)"
+        type: boolean
+        default: true
+      coauthor_trailer:
+        description: "Optional Co-authored-by trailer (Name <id+user@users.noreply.github.com>) for Pair Extraordinaire"
+        type: string
+        required: false
+        default: ""
+
+jobs:
+  claim-badges:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify USER_PAT secret
+        env:
+          USER_PAT: ${{ secrets.USER_PAT }}
+        run: |
+          if [ -z "$USER_PAT" ]; then
+            echo "::error::Missing repository secret USER_PAT."
+            echo "GitHub's default GITHUB_TOKEN acts as github-actions[bot], which will NOT award profile badges to your personal account."
+            echo "Add a Personal Access Token (classic 'repo' scope, or fine-grained with Contents/Issues/Pull requests/Administration R/W) as secret USER_PAT, OR run 'bash scripts/claim_badges.sh' locally with gh CLI."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Run autonomous badge claimer
+        env:
+          GH_TOKEN: ${{ secrets.USER_PAT }}
+          CLAIM_QUICKDRAW: ${{ inputs.claim_quickdraw }}
+          PULL_SHARK_PRS: ${{ inputs.pull_shark_prs }}
+          CLAIM_YOLO: ${{ inputs.claim_yolo }}
+          COAUTHOR_TRAILER: ${{ inputs.coauthor_trailer }}
+        run: |
+          ARGS=(--repo "${{ github.repository }}" --pull-shark-count "$PULL_SHARK_PRS")
+          if [ "$CLAIM_QUICKDRAW" != "true" ]; then
+            ARGS+=(--skip-quickdraw)
+          fi
+          if [ "$PULL_SHARK_PRS" = "0" ]; then
+            ARGS+=(--skip-pull-shark)
+          fi
+          if [ "$CLAIM_YOLO" != "true" ]; then
+            ARGS+=(--skip-yolo)
+          fi
+          if [ -n "$COAUTHOR_TRAILER" ]; then
+            ARGS+=(--coauthor "$COAUTHOR_TRAILER")
+          fi
+          bash scripts/claim_badges.sh "${ARGS[@]}"
